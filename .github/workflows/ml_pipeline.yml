@@ -1,0 +1,46 @@
+# .github/workflows/ml_pipeline.yml
+# CI/CD pipeline — ties to your Amex Jenkins → GitHub Actions migration
+
+name: ML Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-train:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: Install dependencies
+      run: pip install -r requirements.txt
+
+    - name: Run data validation tests
+      run: python -m pytest tests/ -v
+
+    - name: Check for data drift (DVC)
+      run: |
+        dvc pull data/processed/ --run-cache
+        python src/monitor.py
+
+    - name: Retrain if params changed
+      run: dvc repro train
+      # DVC only reruns if params.yaml or data changed
+
+    - name: Register model if metrics improved
+      run: python src/evaluate.py --register-if-better
+
+    - name: Build and push Docker image
+      if: github.ref == 'refs/heads/main'
+      run: |
+        docker build -t nyc-taxi-predictor .
+        # docker push ... (add registry credentials as GitHub secrets)

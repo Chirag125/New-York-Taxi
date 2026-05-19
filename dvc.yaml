@@ -1,0 +1,36 @@
+# dvc.yaml — defines the ML pipeline
+# Run: dvc repro
+# DVC runs only stages whose dependencies have changed
+
+stages:
+  prepare:
+    cmd: python src/prepare_data.py
+    deps:
+      - src/prepare_data.py
+    outs:
+      - data/processed/train.parquet
+      - data/processed/val.parquet
+
+  train:
+    cmd: python src/train.py
+    deps:
+      - src/train.py
+      - data/processed/train.parquet
+      - data/processed/val.parquet
+      - params.yaml
+    params:
+      - train
+    metrics:
+      - outputs/metrics.json:
+          cache: false
+    outs:
+      - outputs/feature_importance.csv
+
+  monitor:
+    cmd: python src/monitor.py
+    deps:
+      - src/monitor.py
+      - data/processed/train.parquet
+    outs:
+      - outputs/drift_report.html:
+          cache: false
